@@ -60,7 +60,11 @@ def async_scanner_sightings(
         history = {}
         for connectable in (True, False):
             info = bluetooth.async_last_service_info(hass, address, connectable=connectable)
-            if info is not None and (stamp := observation_timestamp(info.time)) is not None:
+            if (
+                info is not None
+                and info.source != address
+                and (stamp := observation_timestamp(info.time)) is not None
+            ):
                 history[info.source] = max(stamp, history.get(info.source, 0.0))
     except Exception:  # noqa: BLE001 — registry probing must never break callers
         _LOGGER.debug("Scanner sighting lookup failed", exc_info=True)
@@ -70,6 +74,8 @@ def async_scanner_sightings(
     for scanner_device in scanner_devices:
         scanner = scanner_device.scanner
         source = str(getattr(scanner, "source", "") or "")
+        if source == address:
+            continue
         rssi = getattr(scanner_device.advertisement, "rssi", None)
         timestamps = getattr(scanner, "discovered_device_timestamps", {})
         observed_at = observation_timestamp(timestamps.get(address))
